@@ -67,7 +67,7 @@ struct WorkoutSummaryView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 statStrip
-                if hasPR { prCard }
+                if hasPR { prCard.zIndex(1) }
                 ForEach(summary.exercises) { recapCard($0) }
                 DRButton("Done", variant: .ink, size: .cta, fullWidth: true, action: onDone)
                     .padding(.top, 8)
@@ -124,33 +124,34 @@ struct WorkoutSummaryView: View {
 
     private var prCard: some View {
         Button { if hasPR { burstKey += 1 } } label: {
-            ZStack {
-                if !reduceMotion { Burst(trigger: burstKey, palette: Self.palette) }
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "trophy.fill").font(.system(size: 13, weight: .bold))
-                        Text("\(summary.prs.count) NEW \(summary.prs.count == 1 ? "PR" : "PRS")")
-                            .font(.custom(DRFont.mono, size: 11)).tracking(0.8)
-                    }
-                    .foregroundStyle(DRColor.prInk)
-                    ForEach(summary.prs, id: \.exerciseName) { pr in
-                        HStack {
-                            Text(pr.exerciseName).font(.custom(DRFont.body, size: 15).weight(.semibold))
-                                .foregroundStyle(DRColor.prInk)
-                            Spacer()
-                            Text("\(LiveWorkoutFormat.weight(pr.weight))lb × \(pr.reps)")
-                                .font(.custom(DRFont.mono, size: 13)).foregroundStyle(DRColor.prInk)
-                            Text("▲ \(LiveWorkoutFormat.weight(pr.deltaLb))lb")
-                                .font(.custom(DRFont.mono, size: 12).weight(.bold))
-                                .foregroundStyle(DRColor.prInk)
-                        }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "trophy.fill").font(.system(size: 13, weight: .bold))
+                    Text("\(summary.prs.count) NEW \(summary.prs.count == 1 ? "PR" : "PRS")")
+                        .font(.custom(DRFont.mono, size: 11)).tracking(0.8)
+                }
+                .foregroundStyle(DRColor.prInk)
+                ForEach(summary.prs, id: \.exerciseName) { pr in
+                    HStack {
+                        Text(pr.exerciseName).font(.custom(DRFont.body, size: 15).weight(.semibold))
+                            .foregroundStyle(DRColor.prInk)
+                        Spacer()
+                        Text("\(LiveWorkoutFormat.weight(pr.weight))lb × \(pr.reps)")
+                            .font(.custom(DRFont.mono, size: 13)).foregroundStyle(DRColor.prInk)
+                        Text("▲ \(LiveWorkoutFormat.weight(pr.deltaLb))lb")
+                            .font(.custom(DRFont.mono, size: 12).weight(.bold))
+                            .foregroundStyle(DRColor.prInk)
                     }
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Rectangle().fill(DRColor.pr).drShadow(.hard))
             .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: DRRule.width))
+            // Confetti rides ABOVE the card content and overflows its bounds;
+            // the prCard's .zIndex(1) (applied at the call site) keeps the
+            // overflow above the recap cards below instead of behind them.
+            .overlay { if !reduceMotion { Burst(trigger: burstKey, palette: Self.palette) } }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(summary.prs.count) new personal records. Tap to replay celebration.")
@@ -202,32 +203,64 @@ private struct FlowChips: View {
     }
 }
 
-// Palette-block burst — 18 blocks radiate out over 900ms, then fade.
+// Palette-block burst — 18 blocks radiate out over 900ms. Mirrors the prototype
+// Burst (lw-components.jsx + the lw-fly keyframes): each block scales 0.4→1,
+// flies out + spins, and — crucially — stays fully opaque for ~85% of the
+// flight (fade-in 15%, hold, fade-out 15%) so it reads as the full
+// --duration-celebration (900ms), not a quick blip.
 private struct Burst: View {
     let trigger: Int
     let palette: [Color]
-    @State private var fired = false
+
+    private struct Particle: Identifiable {
+        let id = UUID()
+        let dx: CGFloat
+        let dy: CGFloat
+        let rot: Double
+        let size: CGFloat
+    }
+
+    // Spread radially with jitter; lifted up 30pt like the prototype. Computed
+    // once so a replay re-runs the same confetti rather than reshuffling.
+    @State private var particles: [Particle] = (0..<18).map { i in
+        let ang = Double(i) / 18 * 2 * .pi + Double.random(in: -0.5...0.5)
+        let dist = Double.random(in: 90...160)
+        return Particle(
+            dx: CGFloat(cos(ang) * dist),
+            dy: CGFloat(sin(ang) * dist - 30),
+            rot: Double.random(in: -270...270),
+            size: CGFloat(Double.random(in: 7...16)))
+    }
+
+    private struct Phase {
+        var motion: CGFloat = 0    // 0→1 drives position + rotation
+        var scale: CGFloat = 0.4   // 0.4→1
+        var opacity: Double = 0
+    }
 
     var body: some View {
         ZStack {
-            ForEach(0..<18, id: \.self) { i in
-                let angle = Double(i) / 18 * 2 * .pi
+            ForEach(Array(particles.enumerated()), id: \.element.id) { idx, p in
                 Rectangle()
-                    .fill(palette[i % palette.count])
-                    .frame(width: 9, height: 9)
-                    .offset(x: fired ? cos(angle) * 120 : 0,
-                            y: fired ? sin(angle) * 120 - 24 : 0)
-                    .rotationEffect(.degrees(fired ? Double((i % 5) - 2) * 140 : 0))
-                    .opacity(fired ? 0 : 1)
+                    .fill(palette[idx % palette.count])
+                    .frame(width: p.size, height: p.size)
+                    .keyframeAnimator(initialValue: Phase(), trigger: trigger) { view, v in
+                        view
+                            .scaleEffect(v.scale)
+                            .rotationEffect(.degrees(v.motion * p.rot))
+                            .offset(x: v.motion * p.dx, y: v.motion * p.dy)
+                            .opacity(v.opacity)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.motion) { CubicKeyframe(1, duration: 0.9) }
+                        KeyframeTrack(\.scale) { CubicKeyframe(1, duration: 0.9) }
+                        KeyframeTrack(\.opacity) {
+                            LinearKeyframe(1, duration: 0.135)  // fade in  (0–15%)
+                            LinearKeyframe(1, duration: 0.63)   // hold     (15–85%)
+                            LinearKeyframe(0, duration: 0.135)  // fade out (85–100%)
+                        }
+                    }
             }
         }
         .allowsHitTesting(false)
-        .onAppear { replay() }
-        .onChange(of: trigger) { _, _ in replay() }
-    }
-
-    private func replay() {
-        fired = false
-        withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.9)) { fired = true }
     }
 }
