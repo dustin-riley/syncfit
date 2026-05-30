@@ -164,14 +164,10 @@ struct LiveWorkoutView: View {
     }
 
     private var finishFooter: some View {
-        Button { modal = .finish } label: {
-            HStack(spacing: DRSpace.s2) {
-                if submitting { DRLoader(size: 18, tint: .white) }
-                else { Image(systemName: "flag.fill").font(.system(size: 17, weight: .semibold)) }
-                Text(submitting ? "Submitting…" : "Finish workout")
-            }
+        DRButton("Finish workout", systemImage: "flag.fill",
+                 variant: .primary, size: .cta, fullWidth: true, busy: submitting) {
+            modal = .finish
         }
-        .buttonStyle(DRButtonStyle(variant: .primary, size: .cta, fullWidth: true))
         .disabled(!draft.canFinish || submitting)
         .opacity(draft.canFinish ? 1 : 0.4)
         .padding(.horizontal, 16).padding(.vertical, 12)

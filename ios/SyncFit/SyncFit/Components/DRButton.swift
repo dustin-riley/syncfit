@@ -121,6 +121,9 @@ public struct DRButtonStyle: ButtonStyle {
                              duration: DRDuration.fast),
                 value: pressed
             )
+            .onChange(of: pressed) { _, isPressed in
+                if isPressed, variant == .primary || variant == .ink { DRHaptic.tap() }
+            }
     }
 }
 
@@ -138,6 +141,7 @@ public struct DRButton: View {
     private let variant: DRButtonVariant
     private let size: DRButtonSize
     private let fullWidth: Bool
+    private let busy: Bool
     private let action: () -> Void
 
     public init(_ title: String,
@@ -145,25 +149,33 @@ public struct DRButton: View {
                 variant: DRButtonVariant = .primary,
                 size: DRButtonSize = .standard,
                 fullWidth: Bool = false,
+                busy: Bool = false,
                 action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.variant = variant
         self.size = size
         self.fullWidth = fullWidth
+        self.busy = busy
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
             HStack(spacing: DRSpace.s2) {
-                if let systemImage {
-                    Image(systemName: systemImage).font(.system(size: size.fontSize + 2, weight: .semibold))
+                if busy {
+                    DRLoader(size: size.fontSize + 3, tint: variant.label)
+                } else {
+                    if let systemImage {
+                        Image(systemName: systemImage).font(.system(size: size.fontSize + 2, weight: .semibold))
+                    }
+                    Text(title)
                 }
-                Text(title)
             }
         }
         .buttonStyle(DRButtonStyle(variant: variant, size: size, fullWidth: fullWidth))
+        .disabled(busy)
+        .allowsHitTesting(!busy)
     }
 }
 
