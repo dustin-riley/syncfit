@@ -11,6 +11,9 @@ struct LiveWorkoutView: View {
     var onMinimize: () -> Void
     var onDiscard: () -> Void
     var onSubmit: () async -> WorkoutSummary?
+    /// Called when the post-submit summary is dismissed — the workout flow is
+    /// fully over (distinct from minimize, which keeps the draft).
+    var onFinished: () -> Void
     var loadExercises: () async -> [String]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -79,7 +82,7 @@ struct LiveWorkoutView: View {
         .fullScreenCover(item: $summary) { s in
             WorkoutSummaryView(summary: s) {
                 summary = nil
-                onMinimize()
+                onFinished()
             }
         }
         .alert("Couldn't submit",
@@ -165,7 +168,8 @@ struct LiveWorkoutView: View {
 
     private var finishFooter: some View {
         DRButton("Finish workout", systemImage: "flag.fill",
-                 variant: .primary, size: .cta, fullWidth: true, busy: submitting) {
+                 variant: .primary, size: .cta, fullWidth: true,
+                 busy: submitting, busyTitle: "Submitting…") {
             modal = .finish
         }
         .disabled(!draft.canFinish || submitting)

@@ -7,7 +7,10 @@ struct HomeView: View {
     @State private var hasInitializedSelection = false
     @State private var syncing = false
     @State private var syncError: String?
-    @State private var showWorkout = false
+    // The draft the live sheet is showing. Held independently of
+    // session.activeDraft so a successful submit (which clears activeDraft) does
+    // NOT collapse the sheet — it stays alive to present the summary cover.
+    @State private var sheetDraft: WorkoutDraft?
     @Environment(\.scenePhase) private var scenePhase
 
     private static let weekdayFull = [
@@ -39,19 +42,18 @@ struct HomeView: View {
             .refreshable { await session.fetchPlan() }
             .safeAreaInset(edge: .bottom) {
                 if let draft = session.activeDraft {
-                    ResumeBar(draft: draft) { showWorkout = true }
+                    ResumeBar(draft: draft) { sheetDraft = draft }
                 }
             }
-            .sheet(isPresented: $showWorkout) {
-                if let draft = session.activeDraft {
-                    LiveWorkoutView(
-                        draft: draft,
-                        onMinimize: { showWorkout = false; session.saveDraftNow() },
-                        onDiscard: { showWorkout = false; session.discardDraft() },
-                        onSubmit: { await session.submitWorkout() },
-                        loadExercises: { await session.loadExerciseNames() }
-                    )
-                }
+            .sheet(item: $sheetDraft) { draft in
+                LiveWorkoutView(
+                    draft: draft,
+                    onMinimize: { sheetDraft = nil; session.saveDraftNow() },
+                    onDiscard: { sheetDraft = nil; session.discardDraft() },
+                    onSubmit: { await session.submitWorkout() },
+                    onFinished: { sheetDraft = nil },
+                    loadExercises: { await session.loadExerciseNames() }
+                )
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { session.saveDraftNow() }
@@ -118,7 +120,7 @@ struct HomeView: View {
             if session.activeDraft == nil {
                 Button {
                     session.startEmpty()
-                    showWorkout = true
+                    sheetDraft = session.activeDraft
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "plus").font(.system(size: 13, weight: .bold))
@@ -210,7 +212,7 @@ struct HomeView: View {
         guard case .session(let p) = day else { return nil }
         return {
             session.startFromPlan(p)
-            showWorkout = true
+            sheetDraft = session.activeDraft
         }
     }
 

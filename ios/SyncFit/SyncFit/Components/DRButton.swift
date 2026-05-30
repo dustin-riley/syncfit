@@ -145,6 +145,7 @@ public struct DRButton: View {
     private let size: DRButtonSize
     private let fullWidth: Bool
     private let busy: Bool
+    private let busyTitle: String?
     private let action: () -> Void
 
     public init(_ title: String,
@@ -153,6 +154,7 @@ public struct DRButton: View {
                 size: DRButtonSize = .standard,
                 fullWidth: Bool = false,
                 busy: Bool = false,
+                busyTitle: String? = nil,
                 action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
@@ -160,6 +162,7 @@ public struct DRButton: View {
         self.size = size
         self.fullWidth = fullWidth
         self.busy = busy
+        self.busyTitle = busyTitle
         self.action = action
     }
 
@@ -168,6 +171,7 @@ public struct DRButton: View {
             HStack(spacing: DRSpace.s2) {
                 if busy {
                     DRLoader(size: size.fontSize + 3, tint: variant.label)
+                    Text(busyTitle ?? title)
                 } else {
                     if let systemImage {
                         Image(systemName: systemImage).font(.system(size: size.fontSize + 2, weight: .semibold))
