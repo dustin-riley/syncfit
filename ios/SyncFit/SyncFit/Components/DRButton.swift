@@ -103,16 +103,19 @@ public struct DRButtonStyle: ButtonStyle {
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .frame(minHeight: size.minHeight)
             .padding(.horizontal, size.hPadding)
+            // Rest shadow = hardSm (2,2); collapses on press. Cast it from the
+            // filled shape only — applying it to the whole composite makes the
+            // strokeBorder overlay shadow too, which reads as a doubled outline
+            // instead of a solid hard edge.
             .background(
                 shape.fill(pressed ? variant.pressedFill : variant.fill)
+                    .drShadow(variant.hasChrome && !pressed ? .hardSm : DRShadow(color: .clear, radius: 0, x: 0, y: 0))
             )
             .overlay(
                 variant.hasChrome
                     ? shape.strokeBorder(DRColor.rule, lineWidth: DRRule.width)
                     : nil
             )
-            // Rest shadow = hardSm (2,2); collapses on press.
-            .drShadow(variant.hasChrome && !pressed ? .hardSm : DRShadow(color: .clear, radius: 0, x: 0, y: 0))
             .offset(x: offset, y: offset)
             .contentShape(shape)
             .animation(

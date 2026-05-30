@@ -325,7 +325,13 @@ private struct ExerciseBlock: View {
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 13)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DRCardSurface(style: .hard))
+        // Fill + hard shadow sit BEHIND the content; the ink border is a front
+        // overlay so the opaque per-set-row backgrounds can't paint over the
+        // card's side edges (DRCardSurface keeps the border behind, which the
+        // set rows would cover — the border would then show only on the
+        // translucent done-row tint).
+        .background(Rectangle().fill(DRColor.surface).drShadow(.hard))
+        .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: DRRule.width))
     }
 
     private func footLabel(_ symbol: String, _ text: String, muted: Bool) -> some View {
