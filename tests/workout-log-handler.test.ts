@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { it, expect, vi } from "vitest";
 import { handleWorkoutLog } from "@/lib/workout-log-handler";
 
 function req(body: unknown, auth = true): Request {
