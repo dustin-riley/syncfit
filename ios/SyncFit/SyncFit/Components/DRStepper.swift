@@ -55,7 +55,7 @@ public struct DRStepper: View {
         let next = (value + dir * step).clamped(to: range)
         if next != value {
             value = next
-            DRHapticBridge.selection()   // optional; no-op if DRHaptic absent
+            DRHaptic.select()
         }
     }
 
@@ -125,24 +125,6 @@ public struct DRStepper: View {
                     .onChanged { _ in if holdTask == nil { startHold(dir) } }
                     .onEnded { _ in stopHold() }
             )
-    }
-}
-
-// MARK: - Haptic bridge (decoupled)
-
-/// DRStepper wants the `selection` haptic on each step (Gesture
-/// Vocabulary spec), but DRHaptic may not have landed yet. This thin
-/// bridge no-ops until it does, so the recipe compiles standalone.
-enum DRHapticBridge {
-    static func selection() {
-        #if canImport(UIKit)
-        UISelectionFeedbackGenerator().selectionChanged()
-        #endif
-    }
-    static func impactLight() {
-        #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        #endif
     }
 }
 

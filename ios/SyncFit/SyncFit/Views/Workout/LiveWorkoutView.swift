@@ -332,7 +332,7 @@ private struct SetRow: View {
 
             Button {
                 set.done.toggle()
-                if set.done { DRHapticBridge.impactLight() }
+                if set.done { DRHaptic.tap() }
             } label: {
                 ZStack {
                     RoundedRectangle(cornerRadius: DRRadius.chip)
