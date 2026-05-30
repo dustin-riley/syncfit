@@ -16,26 +16,57 @@ The result does not match the web app's typography.
 The branch has also drifted from the canonical v0.6.1 Live Workout handoff in
 three interaction details (haptics, keypad presentation, finish button).
 
-## Root cause
+## Root cause — TWO independent defects
 
-The design references three type families via `DRFont` —
-`display = "Outfit"`, `body = "DM Sans"`, `mono = "JetBrains Mono"` (the same
-families the web app loads through `next/font/google`). **None of the font files
-are bundled in the iOS target, and there is no `UIAppFonts` entry.** Every
-`.font(.custom("Outfit", …))` therefore falls back to the system serif. The
-missing-font fallback — compounded by `.monospacedDigit()` digit substitution
-and `.tracking()` on the label runs — is what produces the doubled glyphs. The
-stepper values escape the artifact because they sit on opaque, clipped fills
-(`DRColor.bg` + `clipShape`) that occlude the ghosting.
+The screenshot has two unrelated causes. Fixing one does not fix the other.
 
-Bundling the real fonts is expected to resolve both the serif appearance and the
-doubling. Any residual artifact is handled by systematic-debugging (see Unit 5).
+**Defect A — serif typeface (wrong font).** The design references three type
+families via `DRFont` — `display = "Outfit"`, `body = "DM Sans"`,
+`mono = "JetBrains Mono"` (the same families the web app loads through
+`next/font/google`). **None of the font files are bundled in the iOS target, and
+there is no `UIAppFonts` entry.** Every `.font(.custom("Outfit", …))` therefore
+falls back to the system serif. (Unit 1 fixes this.)
+
+**Defect B — doubled / ghosted glyphs.** `drShadow(.hard)` is
+`.shadow(color: rule, radius: 0, x: 4, y: 4)` — a zero-blur, near-black offset
+shadow. The repo's cards are hand-rolled and apply `.drShadow(.hard)` to the
+**whole text-bearing container**:
+
+```swift
+VStack { …header, table, rows… }
+    .background(DRColor.surface)
+    .overlay(Rectangle().strokeBorder(…))
+    .drShadow(.hard)            // ← shadows the child Text glyphs too
+```
+
+so each label gets a hard near-black ghost offset by (4,4). The canonical
+`DRCardSurface` (bundle `Components/DRCard.swift`) instead applies the shadow to
+the **backing shape only** and never the text:
+
+```swift
+shape.fill(DRColor.surface).drShadow(…).overlay(shape.strokeBorder(…))
+// …used as .background(DRCardSurface(style: .hard))
+```
+
+The target Home screenshot proves the intent: the "Heavy lifts" card has a clean
+hard shadow but its text is not ghosted, and the "Start workout" button text has
+no shadow. Bundling fonts (Defect A) would **not** fix this — Outfit glyphs would
+ghost exactly like the serif ones. (Unit 2 fixes this.) The stepper *values*
+escape the ghost because `DRStepper` applies no `drShadow` and clips to an opaque
+fill; that is why only the card label text doubles.
+
+`drShadow` audit — every site in the iOS target, all to be checked against the
+shape-not-container rule: `ExerciseBlock` (LiveWorkoutView:297, the headline
+case), three in `WorkoutSummaryView` (:104/:156/:178), the chip buttons
+(LiveWorkoutView:122), `PlanDetailCard` (:28, soft `.md`), `DRSheet` (:104), and
+`DRButton` (:115, already applied to the `shape`, kept as the reference pattern).
 
 ## Scope
 
-**In:** fix the rendering by bundling/registering the fonts, and fully reconcile
-the Live Workout interactions to the canonical v0.6.1 handoff (DRHaptic, keypad
-bottom-overlay, DRButton(busy:)).
+**In:** fix the rendering — bundle/register the fonts (Defect A) and move card
+shadows onto their backing shape via the canonical `DRCardSurface` (Defect B) —
+and fully reconcile the Live Workout interactions to the canonical v0.6.1
+handoff (DRHaptic, keypad bottom-overlay, DRButton(busy:)).
 
 **Out / kept:** the existing `ExercisePicker` and `WorkoutSummaryView` are not
 regressed — they are already built past the handoff scaffold. The submit/summary
@@ -72,9 +103,39 @@ does not refactor it.
   file/selection rather than changing `DRFont`.)
 
 Acceptance: in the simulator, label text renders in Outfit/DM Sans/JetBrains
-Mono (no serif), and the doubled glyphs are gone.
+Mono (no serif). (Doubling is addressed by Unit 2, not here.)
 
-### Unit 2 — Adopt the canonical `DRHaptic`
+### Unit 2 — Fix the card surface (shadow on the shape, not the text)
+
+This is the fix for Defect B (the doubled glyphs).
+
+- Vendor `Components/DRCard.swift` from the bundle (`DRCardStyle`,
+  `DRCardSurface`, `DRCard`, `DRCardButton`, `DRCardButtonStyle`). This is the
+  canonical recipe SyncFit was always meant to have (`DRCard` was never
+  vendored, so every card is hand-rolled).
+- Route the hand-rolled cards through the shape-based surface so `drShadow` is
+  applied to the backing `RoundedRectangle`/`Rectangle`, never the text-bearing
+  container:
+  - **`ExerciseBlock`** (LiveWorkoutView): replace
+    `.background(surface).overlay(stroke).drShadow(.hard)` with
+    `.background(DRCardSurface(style: .hard))` (square corners,
+    `DRRadius.block = 0`, matching the current look). The internal header/table/
+    row layout is unchanged.
+  - **`WorkoutSummaryView`** (three sites :104/:156/:178): same conversion to
+    `DRCardSurface`/`DRCard` so the summary + PR cards stop ghosting their text.
+  - **`PlanDetailCard`** (:28): convert to `DRCardSurface`/`DRCard` so the Home
+    card matches the canonical recipe and cannot ghost.
+  - **chip buttons** (LiveWorkoutView:122) and **`DRSheet`** (:104): verify the
+    `drShadow` sits on a shape/opaque-icon background; move it onto a backing
+    shape if it wraps any `Text`.
+- `DRButton` (:115) already applies `drShadow` to `shape` — leave it; it is the
+  reference for the correct pattern.
+
+Acceptance: in the simulator, no label/title/number anywhere in the live workout
+or summary has a hard offset ghost; cards still show their hard offset shadow on
+the card edge (matching the target Home screenshot).
+
+### Unit 3 — Adopt the canonical `DRHaptic`
 
 - Vendor `Components/DRHaptic.swift` from the bundle (the single haptic surface:
   `tap` / `select` / `commit` / `celebrate` / `warn`).
@@ -87,7 +148,7 @@ Mono (no serif), and the doubled glyphs are gone.
 Acceptance: target compiles with zero `DRHapticBridge` references; stepper steps
 fire `select()`, logging a set fires `tap()`.
 
-### Unit 3 — Keypad → canonical bottom overlay
+### Unit 4 — Keypad → canonical bottom overlay
 
 - Vendor `Components/DRNumericKeypad.swift` from the bundle (hard-edge keys,
   integer/decimal modes, `DRHaptic.select()` per keypress, full-width primary).
@@ -109,7 +170,7 @@ Acceptance: tapping a stepper value raises the keypad as a bottom overlay over a
 scrim; weight entry advances to reps; reps entry closes it; the draft updates
 live.
 
-### Unit 4 — Finish footer → `DRButton(busy:)`
+### Unit 5 — Finish footer → `DRButton(busy:)`
 
 - Replace the hand-rolled `.buttonStyle(DRButtonStyle(variant:.primary,…))` +
   inline `DRLoader`/`submitting` plumbing in `finishFooter` with
@@ -126,18 +187,19 @@ Acceptance: while submit is in flight the Finish button shows the bar-curl
 loader and is non-interactive; the existing confirm-sheet → submit → summary
 flow is unchanged.
 
-### Unit 5 — Verify & debug
+### Unit 6 — Verify & debug
 
 - Regenerate the project (`xcodegen generate`) and build/test via the
   `ios-build-checker` agent (`xcodebuild test`).
-- Run in the simulator and confirm: label typography matches the web app and the
-  doubled/serif glyphs are gone.
+- Run in the simulator and confirm both defects are resolved: label typography
+  matches the web app (Defect A) and no text is ghosted (Defect B).
 - Add an XCTest asserting `UIFont(name:…, size:)` resolves for one weight of each
   of the three families (a regression guard against a dropped `UIAppFonts`
   entry). Family-name strings tested must match `DRFont`.
-- If any glyph artifact survives the font fix, apply systematic-debugging with
-  these named suspects: (a) `drShadow(.hard)` (zero-radius offset shadow)
-  applied over text-bearing subtrees; (b) `.monospacedDigit()` on a custom font.
+- If any glyph artifact survives Units 1–2, apply systematic-debugging; the
+  remaining suspect is `.monospacedDigit()` on a custom font (set-index numbers,
+  stepper values). Fonts (Unit 1) and the shadow-on-shape fix (Unit 2) are the
+  expected resolutions and should be confirmed before reaching for anything else.
 
 Acceptance: `xcodebuild test` passes; simulator screenshot matches the intended
 design; no `DRHapticBridge` / repo `NumericKeypad` references remain.
