@@ -112,6 +112,7 @@ export type LogResult = {
   skipped: number;
   fieldErrors?: Record<string, string>;
   error?: string;
+  workoutId?: string;
 };
 
 export async function logStrengthWorkout(
@@ -131,8 +132,9 @@ export async function logStrengthWorkout(
   // imports keep unit tests offline (same pattern as ai-engine.ts).
   const { txDb } = await import("@/db/tx");
   const { workout, workoutSet } = await import("@/db/schema");
+  const hash = strengthContentHash(input);
 
-  const inserted = await txDb.transaction(async (tx) => {
+  const insertedId = await txDb.transaction(async (tx) => {
     const [row] = await tx
       .insert(workout)
       .values({
@@ -140,11 +142,11 @@ export async function logStrengthWorkout(
         performedAt: input.performedAt,
         title: input.title.trim() || "Workout",
         source: "manual",
-        contentHash: strengthContentHash(input),
+        contentHash: hash,
       })
       .onConflictDoNothing({ target: [workout.userId, workout.contentHash] })
       .returning();
-    if (!row) return false; // duplicate: nothing inserted
+    if (!row) return null; // duplicate: nothing inserted
     await tx.insert(workoutSet).values(
       input.sets.map((s, i) => ({
         workoutId: row.id,
@@ -157,11 +159,23 @@ export async function logStrengthWorkout(
         reps: s.reps,
       }))
     );
-    return true;
+    return row.id as string;
   });
-  return inserted
-    ? { ok: true, added: 1, skipped: 0 }
-    : { ok: true, added: 0, skipped: 1 };
+
+  if (insertedId) {
+    return { ok: true, added: 1, skipped: 0, workoutId: insertedId };
+  }
+
+  // Dedup hit — resolve the existing workout's id so callers (e.g. /api/log)
+  // can return it for an idempotent retry.
+  const { db } = await import("@/db");
+  const { and, eq } = await import("drizzle-orm");
+  const [existing] = await db
+    .select({ id: workout.id })
+    .from(workout)
+    .where(and(eq(workout.userId, userId), eq(workout.contentHash, hash)))
+    .limit(1);
+  return { ok: true, added: 0, skipped: 1, workoutId: existing?.id };
 }
 
 export async function logEnduranceActivity(
