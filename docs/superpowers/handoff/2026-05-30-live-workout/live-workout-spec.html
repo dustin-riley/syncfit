@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Live Workout — feature spec · v0.6</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="../web/components.css" />
+<style>
+  body { background: var(--bg); }
+  .doc { max-width: 1100px; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-9); }
+
+  .eyebrow {
+    font-family: var(--font-mono); font-size: 12px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted);
+    display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3);
+  }
+  .eyebrow .dot { width: 8px; height: 8px; background: var(--primary); border-radius: 999px; }
+
+  h1.title { font-size: clamp(2.1rem, 4vw, 2.8rem); line-height: 1.05; letter-spacing: -0.025em; margin: 0 0 var(--space-4); max-width: 22ch; }
+  .lede { font-size: 1.0625rem; color: var(--text-muted); line-height: 1.55; max-width: 68ch; margin: 0; }
+  .lede a { font-weight: 600; }
+
+  .decisions { margin: var(--space-7) 0 var(--space-8); display: grid; grid-template-columns: repeat(3, 1fr); border: var(--rule-width) solid var(--rule); }
+  .decisions > div { padding: var(--space-5); border-right: var(--rule-width) solid var(--rule); background: var(--surface); }
+  .decisions > div:last-child { border-right: none; }
+  .decisions .num { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: var(--space-2); }
+  .decisions h2 { margin: 0 0 var(--space-2); font-size: 1.0625rem; font-family: var(--font-display); font-weight: 700; letter-spacing: -0.01em; }
+  .decisions p { margin: 0; font-size: 0.9375rem; line-height: 1.5; }
+  .decisions code, .doc code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--surface-sunken); padding: 1px 5px; border-radius: var(--radius-chip); }
+
+  section { margin-bottom: var(--space-8); }
+  section h2.h { font-size: 1.5rem; margin: 0 0 var(--space-3); display: flex; align-items: baseline; gap: var(--space-3); }
+  section h2.h .idx { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.06em; }
+  section > .blurb { font-size: 1rem; color: var(--text-muted); line-height: 1.55; max-width: 72ch; margin: 0 0 var(--space-5); }
+  h3.sub { margin: var(--space-6) 0 var(--space-3); font-size: 1.0625rem; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.005em; }
+  .doc p.body { font-size: 0.9375rem; line-height: 1.6; max-width: 72ch; }
+
+  /* two-up decision panel */
+  .twoup { display: grid; grid-template-columns: 1fr 1fr; border: var(--rule-width) solid var(--rule); background: var(--surface); }
+  .twoup > div { padding: var(--space-5); border-right: var(--rule-width) solid var(--rule); }
+  .twoup > div:last-child { border-right: none; }
+  .twoup .tag { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border: 1.5px solid var(--rule); border-radius: var(--radius-chip); display: inline-block; margin-bottom: var(--space-3); }
+  .twoup .tag.pick { background: var(--rule); color: #fff; }
+  .twoup .tag.alt  { background: transparent; color: var(--rule); }
+  .twoup h4 { font-family: var(--font-display); font-weight: 700; font-size: 1.0625rem; margin: 0 0 var(--space-2); }
+  .twoup p { margin: 0; font-size: 0.9375rem; line-height: 1.55; color: var(--text); }
+
+  /* spec dl */
+  dl.spec { display: grid; grid-template-columns: 150px 1fr; row-gap: var(--space-3); column-gap: var(--space-4); margin: 0; font-size: 0.9375rem; line-height: 1.5; border: var(--rule-width) solid var(--rule); background: var(--surface); padding: var(--space-5); }
+  dl.spec dt { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); padding-top: 3px; font-weight: 600; }
+  dl.spec dd { margin: 0; }
+
+  /* recipe / map table */
+  .tbl { border: var(--rule-width) solid var(--rule); background: var(--surface); }
+  .tbl .row { display: grid; border-bottom: var(--rule-width) solid var(--rule); }
+  .tbl.recipes .row { grid-template-columns: 150px 1.1fr 1.4fr; }
+  .tbl.flow .row { grid-template-columns: 44px 1fr 1.4fr; }
+  .tbl .row:last-child { border-bottom: none; }
+  .tbl .row > div { padding: var(--space-3) var(--space-4); border-right: var(--rule-width) solid var(--rule); font-size: 0.9375rem; line-height: 1.45; display: flex; align-items: center; }
+  .tbl .row > div:last-child { border-right: none; }
+  .tbl .head-row { background: var(--rule); color: #fff; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; }
+  .tbl .head-row > div { color: rgba(255,255,255,0.8); border-right-color: rgba(255,255,255,0.15); }
+  .tbl .mono { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+  .tbl .name { font-family: var(--font-display); font-weight: 600; }
+  .tbl .num { font-family: var(--font-mono); font-weight: 600; color: var(--primary); }
+
+  .code { margin: var(--space-4) 0 0; background: var(--rule); color: #f2ead9; border-radius: var(--radius-block); overflow: hidden; box-shadow: var(--shadow-hard); }
+  .code .head { padding: 11px var(--space-5); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); border-bottom: 1px solid rgba(255,255,255,0.12); display: flex; justify-content: space-between; align-items: center; }
+  .code .head .lang { background: var(--primary); color: #fff; padding: 2px 8px; border-radius: var(--radius-chip); font-size: 10px; }
+  .code pre { margin: 0; padding: var(--space-5); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.65; overflow-x: auto; white-space: pre; }
+  .code .c { color: #b08c6b; } .code .k { color: #d18a4a; } .code .v { color: #e8d5b0; } .code .s { color: #a8c889; } .code .t { color: #d8b27c; }
+
+  .callout { border-left: 4px solid var(--primary); padding: var(--space-3) var(--space-4); background: var(--surface); margin: var(--space-4) 0 0; font-size: 0.9375rem; line-height: 1.6; }
+  .callout strong { font-family: var(--font-display); }
+
+  .footer { margin-top: var(--space-7); padding-top: var(--space-5); border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); letter-spacing: 0.06em; text-transform: uppercase; display: flex; justify-content: space-between; }
+  .footer a { color: var(--text-muted); }
+</style>
+</head>
+<body>
+  <main class="doc">
+
+    <div class="eyebrow">
+      <span class="dot"></span>
+      <span>feature spec</span>
+      <span>·</span>
+      <span>v0.6 · live workout</span>
+    </div>
+    <h1 class="title">Track a workout, live.</h1>
+    <p class="lede">
+      The iOS app reads a plan; it couldn't yet <em>do</em> one. This feature lets an athlete run a
+      session in real time — add and remove lifts, add and remove sets, dial reps and weight, tick
+      each set off, then submit. It leans entirely on tokens + existing recipes, and triggered three
+      new SwiftUI recipes (<code>DRButton</code>, <code>DRStepper</code>, <code>DRSheet</code>). The
+      clickable reference build is <a href="../Live Workout.html">Live&nbsp;Workout.html</a> — flip
+      <strong>Tweaks</strong> to compare the open decisions below.
+    </p>
+
+    <div class="decisions">
+      <div>
+        <div class="num">decision · A</div>
+        <h2>Full-screen cover</h2>
+        <p>A live session owns the screen — it's long-lived and deeply interactive. Modelled on the <code>.sheet--full</code> detent (no grabber, no scrim). A large sheet over a dimmed Home is the documented alternative (Tweak).</p>
+      </div>
+      <div>
+        <div class="num">decision · B</div>
+        <h2>Stepper, keypad fallback</h2>
+        <p>Reps/weight default to a hard-edge <code>DRStepper</code> (gym-fast, glove-friendly); tapping the value raises the numeric keypad for precise entry. Keypad-first is a Tweak.</p>
+      </div>
+      <div>
+        <div class="num">decision · C</div>
+        <h2>Leave &amp; resume</h2>
+        <p>The session survives leaving to Home. A persistent ink resume bar (safe-area anchored) is the single way back in; the plan card's start CTA disables to <code>Workout in progress</code>.</p>
+      </div>
+    </div>
+
+    <!-- ============ 01 SURFACE ============ -->
+    <section>
+      <h2 class="h"><span class="idx">01</span> Surface</h2>
+      <p class="blurb">
+        Two surfaces were prototyped. The recommendation is the full-screen cover; the sheet is kept
+        as a documented option because the decision is genuinely close and is exposed as a Tweak so
+        product can feel both on device before committing.
+      </p>
+      <div class="twoup">
+        <div>
+          <span class="tag pick">recommended</span>
+          <h4>Full-screen cover</h4>
+          <p>Takes over the screen with a top safe-area inset, the session title + progress meter, and
+          a pinned <em>Finish workout</em> CTA. A <code>chevron.down</code> minimizes to Home (the
+          session keeps running); a <code>•••</code> opens discard. Best for focus during a long
+          session and for the keypad/scroll real estate.</p>
+        </div>
+        <div>
+          <span class="tag alt">alternative</span>
+          <h4>Large sheet over Home</h4>
+          <p>A <code>.sheet--large</code>-class surface (~92%) above a dimmed Home, with a grabber.
+          Swipe-down peeks at Home without minimizing. Reads as "lighter / dismissable," which is the
+          argument against it for a session you don't want to fat-finger away.</p>
+        </div>
+      </div>
+      <div class="callout">
+        Detent vocabulary and chrome come straight from the <a href="Sheets and Modals Spec.html">Sheets &amp; Modals spec</a>;
+        on iOS they map through <code>DRDetent → .presentationDetents</code> (see <code>DRSheet.swift</code>).
+      </div>
+    </section>
+
+    <!-- ============ 02 THE SET ============ -->
+    <section>
+      <h2 class="h"><span class="idx">02</span> The set row</h2>
+      <p class="blurb">
+        The set row is the unit of work: <code>set#</code> · weight · reps · done. It's the new
+        <code>DRStepper</code>'s home surface. Specimen at
+        <a href="../web/preview/set-row.html">preview/set-row.html</a>.
+      </p>
+      <dl class="spec">
+        <dt>entry</dt><dd>Default <code>DRStepper</code> — weight steps 5lb, reps step 1, press-and-hold to repeat-accelerate. Tapping the value raises the numeric keypad (tap-to-type fallback). Keypad-first is a Tweak.</dd>
+        <dt>completion</dt><dd>Tap a per-row check. Done = constructive <code>--readiness-primed</code> fill + checkmark glyph (never colour alone — Differentiate Without Color), <code>impact-light</code> haptic, row tints and locks. Per the <a href="Gesture Vocabulary Spec.html">Gesture Vocabulary</a> colour map.</dd>
+        <dt>add / remove set</dt><dd><code>+ Add set</code> clones the last set's values; <code>− Remove set</code> drops the last (disabled at one set).</dd>
+        <dt>add lift</dt><dd>Dashed <code>+ Add lift</code> opens the exercise picker (search + category-grouped); a picked lift starts off-plan with one default set.</dd>
+        <dt>swap / remove lift</dt><dd>Per-lift <code>•••</code> → action sheet: <em>Swap exercise</em> (reopens the picker, keeps the sets) or <em>Remove lift</em> (destructive label).</dd>
+        <dt>figures</dt><dd>All weight/rep numbers render on the mono face (<code>.fig</code> — tabular, slashed-zero) so columns lock without an OpenType dependency.</dd>
+      </dl>
+      <p class="body">Categories carry the <code>--cat-*</code> colour only as a thin tag in the picker.
+      The app doesn't yet attribute sessions to muscle groups; the hook is in place (every library
+      entry has a <code>cat</code>) for when it does — until then colour stays out of the logging path.</p>
+    </section>
+
+    <!-- ============ 03 PERSISTENCE ============ -->
+    <section>
+      <h2 class="h"><span class="idx">03</span> Persistence &amp; resume</h2>
+      <p class="blurb">
+        A workout is started from the day's plan (pre-filled) or empty, and is one live object the
+        whole time. The resume affordance is the only re-entry point, so there's a single source of
+        truth. Specimen at <a href="../web/preview/resume-bar.html">preview/resume-bar.html</a>.
+      </p>
+      <dl class="spec">
+        <dt>start</dt><dd>Plan card <em>Start workout</em> seeds lifts/sets from the plan's targets. <em>Start an empty workout</em> begins with zero lifts. If a plan exists it pre-fills; otherwise empty.</dd>
+        <dt>resume bar</dt><dd>Ink bar pinned to the bottom of Home while a session is live: pulsing primed dot, title, <code>n of m sets logged</code>, primary <em>Resume</em>. Tapping anywhere reopens at the same position.</dd>
+        <dt>safe area</dt><dd>Bottom-anchored, so it clears <code>--safe-bottom</code> and uses <code>max(--margin, --safe-left/right)</code> on the sides — per the <a href="Safe Area and Grid Spec.html">Safe Area &amp; Grid spec</a>. The cover footer, keypad, and confirm sheets follow the same rule.</dd>
+        <dt>single source</dt><dd>While live, the plan card's start CTA disables to <code>Workout in progress</code> — the resume bar is the one way back.</dd>
+      </dl>
+    </section>
+
+    <!-- ============ 04 FINISH ============ -->
+    <section>
+      <h2 class="h"><span class="idx">04</span> Finish, submit &amp; PRs</h2>
+      <p class="blurb">
+        Finishing is a deliberate two-step, then a summary that celebrates what was earned.
+      </p>
+      <dl class="spec">
+        <dt>confirm</dt><dd>A compact <code>DRConfirmSheet</code> (proceed variant) — "<em>Finish this workout?</em> · n of m sets logged." Enabled once at least one set is ticked.</dd>
+        <dt>summary</dt><dd>Sets · reps · volume strip, then a recap card per lift on the canonical hard card, listing <em>every</em> logged set as a mono chip. The PR set is filled gold.</dd>
+        <dt>PR rule</dt><dd>For each lift, the heaviest logged set is compared to the stored best for that exercise; a strictly greater non-zero weight is a PR (delta shown). Bodyweight (0) never PRs.</dd>
+        <dt>celebration</dt><dd>The burst erupts from the PR card (not the title — that's just the header). The card pops in. Tapping the PR card replays the burst. Tweak: <code>burst</code> / <code>pop</code> / <code>off</code>.</dd>
+        <dt>reduced motion</dt><dd>All entrance/burst/pop animations drop to their end state under <code>prefers-reduced-motion</code> (and <code>accessibilityReduceMotion</code> on iOS); the celebration tween still respects <code>--duration-celebration</code>.</dd>
+      </dl>
+    </section>
+
+    <!-- ============ 05 DISCARD ============ -->
+    <section>
+      <h2 class="h"><span class="idx">05</span> Discard</h2>
+      <p class="blurb">
+        Discarding is destructive and confirmed, never one-tap. The cover's <code>•••</code> opens a
+        compact <code>DRConfirmSheet</code> (danger variant): trash glyph, depleted-red title, <code>Discard
+        workout</code> on <code>.btn--danger</code> above a ghost <em>Cancel</em>. Matches the destructive
+        confirm composition in the Sheets &amp; Modals spec §04.
+      </p>
+    </section>
+
+    <!-- ============ 06 RECIPES ============ -->
+    <section>
+      <h2 class="h"><span class="idx">06</span> Recipes this triggered</h2>
+      <p class="blurb">
+        Per the Q-02 platform-additive policy, recipes land when a real surface needs them. This
+        feature pulled three up out of the consumer. Index in
+        <code>ios/Components/README.md</code>.
+      </p>
+      <div class="tbl recipes">
+        <div class="row head-row"><div>recipe</div><div>web parallel</div><div>notes</div></div>
+        <div class="row"><div class="name">DRButton</div><div class="mono">.btn (+ variants)</div><div>primary / ink / ghost / secondary / danger + <code>.cta</code>; hard-edge press (translate-into-shadow), 44/48pt floors, Reduce-Motion aware.</div></div>
+        <div class="row"><div class="name">DRStepper</div><div class="mono">— (iOS-first)</div><div>−/value/+ set entry; hold-to-repeat, tap-to-type, mono tabular value, 44pt. No web parallel yet — this file is the reference if one is added.</div></div>
+        <div class="row"><div class="name">DRSheet</div><div class="mono">.sheet</div><div><code>DRDetent</code> → <code>.presentationDetents</code>; <code>DRSheetScaffold</code> (grabber/head/body/foot) + <code>DRConfirmSheet</code> (compact confirm).</div></div>
+      </div>
+      <div class="callout">
+        <strong>On-demand still:</strong> <code>DRSegmented</code>, <code>DRTextField</code>,
+        <code>DRChip</code>, <code>DRToggle</code>, <code>DRHaptic</code>. <code>DRStepper</code> ships a
+        <code>DRHapticBridge</code> shim for the per-step <code>selection</code> haptic that
+        <code>DRHaptic</code> should replace when it lands.
+      </div>
+    </section>
+
+    <!-- ============ 07 DATA ============ -->
+    <section>
+      <h2 class="h"><span class="idx">07</span> Data contract</h2>
+      <p class="blurb">
+        The consumer (SyncFit) owns the model and the network. The prototype's in-memory shape maps
+        to this; the design system only owns the recipes. Submit is the one new endpoint.
+      </p>
+      <div class="code">
+        <div class="head"><span>WorkoutLog.swift · consumer model</span><span class="lang">Swift</span></div>
+<pre><span class="k">struct</span> <span class="t">WorkoutLog</span>: <span class="t">Codable</span> {
+  <span class="k">let</span> planDayOfWeek: <span class="t">Int</span>?     <span class="c">// nil = empty / off-plan session</span>
+  <span class="k">let</span> title: <span class="t">String</span>
+  <span class="k">let</span> startedAt: <span class="t">Date</span>
+  <span class="k">let</span> submittedAt: <span class="t">Date</span>
+  <span class="k">let</span> exercises: [<span class="t">LoggedExercise</span>]
+}
+
+<span class="k">struct</span> <span class="t">LoggedExercise</span>: <span class="t">Codable</span> {
+  <span class="k">let</span> name: <span class="t">String</span>
+  <span class="k">let</span> category: <span class="t">String</span>?    <span class="c">// --cat-* key; nil until muscle-group attribution ships</span>
+  <span class="k">let</span> sets: [<span class="t">LoggedSet</span>]   <span class="c">// only completed sets are submitted</span>
+}
+
+<span class="k">struct</span> <span class="t">LoggedSet</span>: <span class="t">Codable</span> {
+  <span class="k">let</span> weight: <span class="t">Double</span>        <span class="c">// 0 = bodyweight</span>
+  <span class="k">let</span> reps: <span class="t">Int</span>
+}</pre>
+      </div>
+      <div class="code">
+        <div class="head"><span>submit + resume</span><span class="lang">notes</span></div>
+<pre><span class="c">// SUBMIT — new endpoint</span>
+POST /api/log            body: WorkoutLog        → 201 { id }
+   <span class="c">// PR detection is server-side against history; the client's gold</span>
+   <span class="c">// highlight is optimistic. Server returns the authoritative PR set</span>
+   <span class="c">// in the 201 so the summary can reconcile.</span>
+
+<span class="c">// RESUME — local only, no network</span>
+   <span class="c">// The live session is a @StateObject draft persisted to disk</span>
+   <span class="c">// (the existing PlanCache pattern). Survives backgrounding and</span>
+   <span class="c">// cold start; cleared on submit or discard. Nothing syncs until</span>
+   <span class="c">// the user taps Finish &amp; submit.</span></pre>
+      </div>
+    </section>
+
+    <div class="footer">
+      <span>dustin riley design system · v0.6 · live workout</span>
+      <span><a href="../Live Workout.html">reference prototype →</a></span>
+    </div>
+
+  </main>
+</body>
+</html>
