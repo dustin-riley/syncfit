@@ -121,10 +121,10 @@ struct LiveWorkoutView: View {
             Image(systemName: symbol).font(.system(size: 14, weight: .bold))
                 .foregroundStyle(DRColor.rule)
                 .frame(width: 34, height: 34)
-                .background(DRColor.surface)
+                .background(RoundedRectangle(cornerRadius: DRRadius.chip)
+                    .fill(DRColor.surface).drShadow(.hardSm))
                 .overlay(RoundedRectangle(cornerRadius: DRRadius.chip)
                     .strokeBorder(DRColor.rule, lineWidth: DRRule.width))
-                .drShadow(.hardSm)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -354,12 +354,14 @@ private struct SetRow: View {
                       format: { $0 == 0 ? "BW" : LiveWorkoutFormat.weight($0) }) {
                 onEdit(.weight)
             }
+            .opacity(set.done ? 0.55 : 1)
 
             DRStepper(value: Binding(get: { Double(set.reps) },
                                      set: { set.reps = Int($0) }),
                       unit: "reps", step: 1, range: 1...99) {
                 onEdit(.reps)
             }
+            .opacity(set.done ? 0.55 : 1)
 
             Button {
                 set.done.toggle()
