@@ -232,11 +232,11 @@ private struct Burst: View {
             size: CGFloat(Double.random(in: 7...16)))
     }
 
-    private struct Phase {
-        var motion: CGFloat = 0    // 0→1 drives position + rotation
-        var scale: CGFloat = 0.4   // 0.4→1
-        var opacity: Double = 0
-    }
+    // motion (0→1) drives position + rotation + scale on the ease-out fly curve;
+    // opacity rides its own wall-time timeline so it can hold (not fade with the
+    // front-loaded motion curve). Both reset to 0 before each launch.
+    @State private var motion: CGFloat = 0
+    @State private var opacity: Double = 0
 
     var body: some View {
         ZStack {
@@ -244,23 +244,31 @@ private struct Burst: View {
                 Rectangle()
                     .fill(palette[idx % palette.count])
                     .frame(width: p.size, height: p.size)
-                    .keyframeAnimator(initialValue: Phase(), trigger: trigger) { view, v in
-                        view
-                            .scaleEffect(v.scale)
-                            .rotationEffect(.degrees(v.motion * p.rot))
-                            .offset(x: v.motion * p.dx, y: v.motion * p.dy)
-                            .opacity(v.opacity)
-                    } keyframes: { _ in
-                        KeyframeTrack(\.motion) { CubicKeyframe(1, duration: 0.9) }
-                        KeyframeTrack(\.scale) { CubicKeyframe(1, duration: 0.9) }
-                        KeyframeTrack(\.opacity) {
-                            LinearKeyframe(1, duration: 0.135)  // fade in  (0–15%)
-                            LinearKeyframe(1, duration: 0.63)   // hold     (15–85%)
-                            LinearKeyframe(0, duration: 0.135)  // fade out (85–100%)
-                        }
-                    }
+                    .scaleEffect(0.4 + motion * 0.6)
+                    .rotationEffect(.degrees(Double(motion) * p.rot))
+                    .offset(x: motion * p.dx, y: motion * p.dy)
+                    .opacity(opacity)
             }
         }
         .allowsHitTesting(false)
+        .onAppear { fire() }
+        .onChange(of: trigger) { _, _ in fire() }
+    }
+
+    private func fire() {
+        // Snap back to the start with animations disabled, then launch on the
+        // next runloop tick — guarantees the replay always plays forward from 0
+        // (never interpolating backward from the previous end state).
+        var reset = Transaction()
+        reset.disablesAnimations = true
+        withTransaction(reset) {
+            motion = 0
+            opacity = 0
+        }
+        DispatchQueue.main.async {
+            withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.9)) { motion = 1 }
+            withAnimation(.linear(duration: 0.135)) { opacity = 1 }                 // fade in  (0–15%)
+            withAnimation(.easeOut(duration: 0.135).delay(0.765)) { opacity = 0 }   // fade out (85–100%)
+        }
     }
 }
