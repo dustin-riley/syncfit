@@ -292,9 +292,7 @@ private struct ExerciseBlock: View {
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 13)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DRColor.surface)
-        .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: DRRule.width))
-        .drShadow(.hard)
+        .background(DRCardSurface(style: .hard))
     }
 
     private func footLabel(_ symbol: String, _ text: String, muted: Bool) -> some View {

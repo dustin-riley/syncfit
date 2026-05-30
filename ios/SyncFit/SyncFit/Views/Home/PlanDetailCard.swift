@@ -20,12 +20,12 @@ struct PlanDetailCard: View {
         .background(
             RoundedRectangle(cornerRadius: DRRadius.md)
                 .fill(DRColor.surface)
+                .drShadow(.md)
         )
         .overlay(
             RoundedRectangle(cornerRadius: DRRadius.md)
                 .stroke(DRColor.border, lineWidth: 1)
         )
-        .drShadow(.md)
     }
 
     @ViewBuilder

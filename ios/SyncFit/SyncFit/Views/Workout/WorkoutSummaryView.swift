@@ -99,9 +99,7 @@ struct WorkoutSummaryView: View {
             stat(volumeText, "lbs volume")
         }
         .frame(maxWidth: .infinity)
-        .background(DRColor.surface)
-        .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: DRRule.width))
-        .drShadow(.hard)
+        .background(DRCardSurface(style: .hard))
     }
 
     private var volumeText: String {
@@ -151,9 +149,8 @@ struct WorkoutSummaryView: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(DRColor.pr)
+            .background(Rectangle().fill(DRColor.pr).drShadow(.hard))
             .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: DRRule.width))
-            .drShadow(.hard)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(summary.prs.count) new personal records. Tap to replay celebration.")
@@ -173,9 +170,7 @@ struct WorkoutSummaryView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DRColor.surface)
-        .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: DRRule.width))
-        .drShadow(.hard)
+        .background(DRCardSurface(style: .hard))
     }
 
     static let palette: [Color] = [
