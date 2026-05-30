@@ -16,6 +16,7 @@ struct LiveWorkoutView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var modal: Modal?
+    @State private var editing: EditTarget?      // active numeric-keypad field
     @State private var submitting = false
     @State private var summary: WorkoutSummary?
     @State private var submitError: String?
@@ -25,16 +26,17 @@ struct LiveWorkoutView: View {
     private enum Modal: Identifiable {
         case finish, discard
         case picker(swap: UUID?)
-        case keypad(KeypadBox)
         var id: String {
             switch self {
             case .finish: return "finish"
             case .discard: return "discard"
             case .picker(let s): return "picker-\(s?.uuidString ?? "new")"
-            case .keypad(let b): return "keypad-\(b.id)"
             }
         }
     }
+
+    // The set/field the bottom keypad is editing.
+    private struct EditTarget: Equatable { let exID: UUID; let setID: UUID; let field: SetField }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,13 +46,14 @@ struct LiveWorkoutView: View {
             ScrollView {
                 LazyVStack(spacing: 16) {
                     ForEach($draft.exercises) { $ex in
+                        let exID = ex.id
                         ExerciseBlock(
                             exercise: $ex,
-                            onAddSet: { draft.addSet(to: ex.id) },
-                            onRemoveSet: { draft.removeLastSet(from: ex.id) },
-                            onSwap: { modal = .picker(swap: ex.id) },
-                            onRemove: { draft.removeExercise(ex.id) },
-                            raiseKeypad: raiseKeypad
+                            onAddSet: { draft.addSet(to: exID) },
+                            onRemoveSet: { draft.removeLastSet(from: exID) },
+                            onSwap: { modal = .picker(swap: exID) },
+                            onRemove: { draft.removeExercise(exID) },
+                            onEditSet: { setID, field in editing = EditTarget(exID: exID, setID: setID, field: field) }
                         )
                     }
                     if draft.exercises.isEmpty {
@@ -70,6 +73,8 @@ struct LiveWorkoutView: View {
         .presentationDetents([.fraction(0.92)])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(16)
+        .overlay(alignment: .bottom) { keypadOverlay }
+        .animation(.easeOut(duration: DRDuration.base), value: editing)
         .sheet(item: $modal) { sheetContent($0) }
         .fullScreenCover(item: $summary) { s in
             WorkoutSummaryView(summary: s) {
@@ -214,22 +219,53 @@ struct LiveWorkoutView: View {
                     if let id = swapID { draft.swapExercise(id, toName: name, category: nil) }
                     else { draft.addExercise(name: name, category: nil) }
                 })
-        case .keypad(let box):
-            NumericKeypad(field: box.field, initial: box.initial, onCommit: box.commit)
         }
     }
 
-    private func raiseKeypad(_ field: KeypadField, _ current: Double, _ commit: @escaping (Double) -> Void) {
-        modal = .keypad(KeypadBox(field: field, initial: current, commit: commit))
-    }
-}
+    // MARK: numeric-keypad overlay (stepper WITH keypad fallback)
 
-// Boxes the keypad context so it can ride in the Modal enum.
-struct KeypadBox: Identifiable {
-    let id = UUID()
-    let field: KeypadField
-    let initial: Double
-    let commit: (Double) -> Void
+    @ViewBuilder
+    private var keypadOverlay: some View {
+        if let t = editing {
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .onTapGesture { editing = nil }
+                DRNumericKeypad(
+                    value: fieldBinding(t),
+                    mode: t.field == .weight ? .decimal : .integer,
+                    unitLabel: t.field == .weight ? "weight · lbs" : "reps",
+                    primaryTitle: t.field == .weight ? "Next · reps" : "Done",
+                    format: { t.field == .weight ? ($0 == 0 ? "BW" : LiveWorkoutFormat.weight($0)) : String(Int($0)) }
+                ) {
+                    // weight → advance to reps in the same set; reps → close.
+                    if t.field == .weight {
+                        editing = EditTarget(exID: t.exID, setID: t.setID, field: .reps)
+                    } else {
+                        editing = nil
+                    }
+                }
+                .transition(.move(edge: .bottom))
+            }
+        }
+    }
+
+    /// Live binding into the draft for whichever set/field the keypad edits.
+    private func fieldBinding(_ t: EditTarget) -> Binding<Double> {
+        Binding(
+            get: {
+                guard let ex = draft.exercises.first(where: { $0.id == t.exID }),
+                      let s = ex.sets.first(where: { $0.id == t.setID }) else { return 0 }
+                return t.field == .weight ? s.weight : Double(s.reps)
+            },
+            set: { newVal in
+                guard let ei = draft.exercises.firstIndex(where: { $0.id == t.exID }),
+                      let si = draft.exercises[ei].sets.firstIndex(where: { $0.id == t.setID }) else { return }
+                if t.field == .weight { draft.exercises[ei].sets[si].weight = newVal }
+                else { draft.exercises[ei].sets[si].reps = Int(newVal) }
+            }
+        )
+    }
 }
 
 // MARK: - Exercise block
@@ -240,7 +276,7 @@ private struct ExerciseBlock: View {
     var onRemoveSet: () -> Void
     var onSwap: () -> Void
     var onRemove: () -> Void
-    var raiseKeypad: (KeypadField, Double, @escaping (Double) -> Void) -> Void
+    var onEditSet: (UUID, SetField) -> Void
 
     private var targetLine: String {
         guard let t = exercise.target else { return "no target · freestyle" }
@@ -280,7 +316,8 @@ private struct ExerciseBlock: View {
             .padding(.horizontal, 14).padding(.bottom, 6)
 
             ForEach(Array($exercise.sets.enumerated()), id: \.element.id) { idx, $set in
-                SetRow(index: idx, set: $set, raiseKeypad: raiseKeypad)
+                let setID = set.id
+                SetRow(index: idx, set: $set, onEdit: { field in onEditSet(setID, field) })
             }
 
             HStack {
@@ -309,7 +346,7 @@ private struct ExerciseBlock: View {
 private struct SetRow: View {
     let index: Int
     @Binding var set: DraftSet
-    var raiseKeypad: (KeypadField, Double, @escaping (Double) -> Void) -> Void
+    var onEdit: (SetField) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -319,13 +356,13 @@ private struct SetRow: View {
 
             DRStepper(value: $set.weight, unit: "lbs", step: 5, range: 0...905,
                       format: { $0 == 0 ? "BW" : LiveWorkoutFormat.weight($0) }) {
-                raiseKeypad(.weight, set.weight) { set.weight = $0 }
+                onEdit(.weight)
             }
 
             DRStepper(value: Binding(get: { Double(set.reps) },
                                      set: { set.reps = Int($0) }),
                       unit: "reps", step: 1, range: 1...99) {
-                raiseKeypad(.reps, Double(set.reps)) { set.reps = Int($0.rounded()) }
+                onEdit(.reps)
             }
 
             Button {
@@ -354,6 +391,9 @@ private struct SetRow: View {
 }
 
 // MARK: - Format helper
+
+/// Which numeric field a set-row edit targets (raises the keypad).
+enum SetField { case weight, reps }
 
 enum LiveWorkoutFormat {
     /// Trim ".0" on integer weights — matches PlanDetailCard.formatPrescription.
