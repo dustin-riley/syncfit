@@ -15,4 +15,22 @@ final class FontRegistrationTests: XCTestCase {
     func testMonoFamilyResolves() {
         XCTAssertNotNil(UIFont(name: DRFont.mono, size: 11), "JetBrains Mono not registered")
     }
+
+    /// Guards weight grouping: requesting a specific weight from a family must
+    /// resolve to a face with that weight, not silently fall back. Catches the
+    /// "separate family per weight" registration bug.
+    func testMonoWeightsResolve() {
+        // The four faces must all be members of the "JetBrains Mono" family.
+        let members = UIFont.fontNames(forFamilyName: "JetBrains Mono")
+        XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("Medium") },
+                      "JetBrains Mono Medium face not registered under the family: \(members)")
+        XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("SemiBold") },
+                      "JetBrains Mono SemiBold face not registered under the family: \(members)")
+    }
+
+    func testOutfitWeightsResolve() {
+        let members = UIFont.fontNames(forFamilyName: "Outfit")
+        XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("SemiBold") },
+                      "Outfit SemiBold face not registered under the family: \(members)")
+    }
 }
