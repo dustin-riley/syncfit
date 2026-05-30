@@ -3,6 +3,8 @@ import SwiftUI
 
 struct PlanDetailCard: View {
     let day: ResolvedDay
+    var workoutActive: Bool = false
+    var onStart: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -58,6 +60,18 @@ struct PlanDetailCard: View {
                 }
             }
             .padding(.top, 11)
+        }
+        if let onStart {
+            Button(action: onStart) {
+                HStack(spacing: DRSpace.s2) {
+                    Image(systemName: "arrow.up").font(.system(size: 16, weight: .semibold))
+                    Text(workoutActive ? "Workout in progress" : "Start workout")
+                }
+            }
+            .buttonStyle(DRButtonStyle(variant: .primary, size: .cta, fullWidth: true))
+            .disabled(workoutActive)
+            .opacity(workoutActive ? 0.4 : 1)
+            .padding(.top, 14)
         }
     }
 
