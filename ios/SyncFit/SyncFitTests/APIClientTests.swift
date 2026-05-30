@@ -113,6 +113,51 @@ final class APIClientTests: XCTestCase {
             XCTFail("expected .server(500), got \(error)")
         }
     }
+
+    // MARK: submitLog
+
+    func testSubmitLogPostsBearerAndDecodesPRs() async throws {
+        StubURLProtocol.handler = { req in
+            XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer t0k3n")
+            XCTAssertEqual(req.url?.path, "/api/log")
+            XCTAssertEqual(req.httpMethod, "POST")
+            let body = #"{"id":"w1","prs":[{"exerciseName":"Squat","weight":250,"reps":5,"deltaLb":5}]}"#.data(using: .utf8)!
+            return (HTTPURLResponse(url: req.url!, statusCode: 201, httpVersion: nil, headerFields: nil)!, body)
+        }
+        let log = WorkoutLog(
+            planDayOfWeek: 3, title: "Heavy lifts",
+            startedAt: Date(timeIntervalSince1970: 1_716_500_000),
+            submittedAt: Date(timeIntervalSince1970: 1_716_503_600),
+            exercises: [LoggedExercise(name: "Squat", category: nil,
+                                       sets: [LoggedSet(weight: 250, reps: 5)])])
+        let r = try await client(token: "t0k3n").submitLog(log)
+        XCTAssertEqual(r.id, "w1")
+        XCTAssertEqual(r.prs.count, 1)
+        XCTAssertEqual(r.prs[0].exerciseName, "Squat")
+        XCTAssertEqual(r.prs[0].deltaLb, 5)
+    }
+
+    func testSubmitLog401ThrowsUnauthorized() async {
+        StubURLProtocol.handler = { req in
+            (HTTPURLResponse(url: req.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!, Data())
+        }
+        let log = WorkoutLog(planDayOfWeek: nil, title: "x", startedAt: Date(), submittedAt: Date(), exercises: [])
+        do { _ = try await client(token: "bad").submitLog(log); XCTFail("expected throw") }
+        catch APIClientError.unauthorized {} catch { XCTFail("got \(error)") }
+    }
+
+    // MARK: listExercises
+
+    func testListExercisesDecodesNames() async throws {
+        StubURLProtocol.handler = { req in
+            XCTAssertEqual(req.url?.path, "/api/exercises")
+            XCTAssertEqual(req.httpMethod, "GET")
+            let body = #"{"exercises":[{"name":"Squat"},{"name":"Bench"}]}"#.data(using: .utf8)!
+            return (HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, body)
+        }
+        let names = try await client(token: "t0k3n").listExercises()
+        XCTAssertEqual(names, ["Squat", "Bench"])
+    }
 }
 
 // MARK: URLProtocol stub (shared with PairingClientTests + SyncCoordinatorTests)
