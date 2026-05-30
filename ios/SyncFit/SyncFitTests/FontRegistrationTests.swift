@@ -20,8 +20,8 @@ final class FontRegistrationTests: XCTestCase {
     /// resolve to a face with that weight, not silently fall back. Catches the
     /// "separate family per weight" registration bug.
     func testMonoWeightsResolve() {
-        // The four faces must all be members of the "JetBrains Mono" family.
-        let members = UIFont.fontNames(forFamilyName: "JetBrains Mono")
+        // The four faces must all be members of the JetBrains Mono family.
+        let members = UIFont.fontNames(forFamilyName: DRFont.mono)
         XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("Medium") },
                       "JetBrains Mono Medium face not registered under the family: \(members)")
         XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("SemiBold") },
@@ -29,8 +29,16 @@ final class FontRegistrationTests: XCTestCase {
     }
 
     func testOutfitWeightsResolve() {
-        let members = UIFont.fontNames(forFamilyName: "Outfit")
+        let members = UIFont.fontNames(forFamilyName: DRFont.display)
         XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("SemiBold") },
                       "Outfit SemiBold face not registered under the family: \(members)")
+        XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("ExtraBold") },
+                      "Outfit ExtraBold face (display heading) not registered: \(members)")
+    }
+
+    func testBodyWeightsResolve() {
+        let members = UIFont.fontNames(forFamilyName: DRFont.body)
+        XCTAssertTrue(members.contains { $0.localizedCaseInsensitiveContains("SemiBold") },
+                      "DM Sans SemiBold face not registered under the family: \(members)")
     }
 }
