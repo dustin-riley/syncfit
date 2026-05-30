@@ -2,7 +2,21 @@
 
 Date: 2026-05-30
 Branch: `feat/live-workout-ios`
-Status: approved (brainstorming) — ready for implementation plan
+Status: implemented 2026-05-30 on `feat/live-workout-ios`
+
+> **Post-implementation note (2026-05-30).** All six units implemented per
+> `docs/superpowers/plans/2026-05-30-ios-live-workout-reconcile.md`. `xcodebuild
+> test` green (74 tests, incl. new `FontRegistrationTests`). Defect A (serif
+> fallback) confirmed fixed by a simulator screenshot — UI now renders in
+> Outfit/DM Sans/JetBrains Mono with no ghosting. One field-finding: the gwfh
+> static TTFs embedded wrong family names ("Outfit Thin", "DM Sans 9pt") and
+> JetBrains Mono Medium/SemiBold registered as separate families; fonts were
+> re-instanced from the Google variable fonts and name-table-patched so all
+> weights group under the canonical family for `Font.custom(_).weight(_)`.
+> Defect B (doubled glyphs) fixed by moving every card `drShadow` onto its
+> backing shape (canonical `DRCardSurface`); verified by audit that no
+> `drShadow` remains on a text-bearing container. The live-workout/summary
+> card visuals are best spot-checked on a paired, signed-in simulator build.
 
 ## Problem
 
