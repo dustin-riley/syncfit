@@ -72,7 +72,12 @@ export async function handleWorkoutLog(
   try {
     const tops = topSets(body.exercises);
     const names = [...new Set(body.exercises.map((e) => e.name.trim()))];
-    const bests = await deps.loadBests(session.userId, names);
+    // PR detection must never block the write (spec §error-handling): if the
+    // bests query fails, degrade to no prior bests rather than 500 + lose the
+    // logged workout.
+    const bests = await deps
+      .loadBests(session.userId, names)
+      .catch(() => new Map<string, number>());
 
     const raw = body.exercises.flatMap((ex) =>
       ex.sets.map((s) => ({
