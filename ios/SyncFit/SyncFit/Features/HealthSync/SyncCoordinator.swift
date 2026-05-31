@@ -2,7 +2,8 @@ import Foundation
 
 // Orchestrates HealthKit fetch → MetricPicker → APIClient upload, and
 // persists lastSyncedAt to UserDefaults on success. On 401, clears the
-// Keychain so the next launch routes to PairingView.
+// Keychain; SessionStore.syncNow then clears the in-memory token too, so
+// RootView routes to PairingView immediately.
 final class SyncCoordinator {
     private let health: HealthKitReading
     private let api: APIClient
