@@ -104,8 +104,11 @@ The current `Coordinator/` and `Models/` folders disappear: `SyncCoordinator` mo
 
 ### Shared auth layer
 
-A single `AuthedAPI` in `Core/Net/` wraps `APIClient` and removes the four duplicated
-inline client constructions:
+A `Backend` protocol in `Core/Net/` declares the three request/response endpoints the
+feature stores call (`getPlanWeek`, `submitLog`, `listExercises`); `APIClient` already
+implements all three, so it conforms with an empty `extension APIClient: Backend {}`.
+`AuthedAPI` is the production conformer that wraps `APIClient`, removing the duplicated
+inline client constructions in `fetchPlan` / `submitWorkout` / `loadExerciseNames`:
 
 ```swift
 final class AuthedAPI {
@@ -117,17 +120,29 @@ final class AuthedAPI {
 }
 ```
 
-Each store receives `AuthedAPI` by injection and calls `api.getPlanWeek()` directly — no
+Each store receives `Backend` by injection and calls `backend.getPlanWeek()` directly — no
 token plumbing, no per-call client construction. `WorkoutStore.loadExerciseNames` needs
 the current plan as an offline fallback, so it also takes a small
-`planProvider: () -> PlanWeek?` closure rather than a hard dependency on `PlanStore`.
+`planProvider: () -> PlanWeek?` closure rather than a hard dependency on `PlanStore`. Each
+store also takes a `tokenProvider: () -> String?` closure (reading `SessionStore.deviceToken`)
+to preserve the existing "skip the call when there is no token" guards.
 
-### 401 fan-out
+`SessionStore.syncNow` is the one path that keeps building an `APIClient` inline: it feeds
+`SyncCoordinator`, whose contract is concrete, and sourcing it from the token owner here
+avoids a composition-root retain cycle (`AuthedAPI` already depends on `SessionStore`).
+`SyncCoordinator` and its tests are left untouched.
 
-Today a 401 in `fetchPlan` clears the token *and* the plan cache. With split stores this
-coordination becomes one chokepoint: `SyncFitApp` (the composition root) builds the stores
-and wires a single `onTokenExpired` closure — `{ session.clearToken(); plan.clearForSignOut() }`
-— and hands it to `AuthedAPI.onUnauthorized`. No store reaches into another.
+### 401 handling
+
+`AuthedAPI.onUnauthorized` is a single closure wired by `SyncFitApp` (the composition
+root): `{ session.clearToken() }`. The token's owner is the only thing that must react to
+a 401 — clearing it flips `RootView` to `PairingView`. `AuthedAPI` fires `onUnauthorized`
+**and** rethrows `APIClientError.unauthorized`, so each store still distinguishes the case
+locally: `PlanStore.fetchPlan` clears its own plan state, and `WorkoutStore.submitWorkout`
+keeps the draft and returns `.unauthorized`. No store reaches into another. (This is
+simpler than a cross-store fan-out and preserves net behavior; the only benign change is
+that a 401 during `loadExerciseNames` now also clears the token, consistent with every
+other endpoint, instead of being silently swallowed.)
 
 ### `WorkoutDraft` stays on `ObservableObject` (deliberate)
 
@@ -135,8 +150,10 @@ and wires a single `onTokenExpired` closure — `{ session.clearToken(); plan.cl
 `@Observable` has no `objectWillChange`. The draft is a feature-local *mutable document*,
 not app state, so it stays an `ObservableObject`: this preserves the clean Combine autosave
 and the view's `$draft.exercises` bindings. Only the three app-state stores become
-`@Observable`. Mixing the two paradigms this way is intentional, not a half-migration. The
-sole view-side change for the draft is `@ObservedObject var draft` → `@Bindable var draft`.
+`@Observable`. Mixing the two paradigms this way is intentional, not a half-migration.
+Because the draft keeps its `ObservableObject` conformance, `LiveWorkoutView` keeps
+`@ObservedObject var draft` unchanged (`@Bindable` is for `@Observable` types only). The
+draft's view bindings are untouched by this refactor.
 
 ## Data flow & injection
 
@@ -148,8 +165,8 @@ read them with `@Environment(SessionStore.self)` (the `@Observable` equivalent o
 
 View-side property-wrapper migration is mechanical:
 - `@EnvironmentObject var session: AppSession` → `@Environment(SessionStore.self) private var session` (and the corresponding `PlanStore`/`WorkoutStore`)
-- `@ObservedObject var draft` → `@Bindable var draft`
-- `@StateObject private var session = AppSession()` in `SyncFitApp` → `@State` store instances
+- `@StateObject private var session = AppSession()` in `SyncFitApp` → `@State` store instances built in `init()`, injected with `.environment(...)`
+- `LiveWorkoutView`'s `@ObservedObject var draft` is **unchanged** (the draft stays an `ObservableObject`)
 
 ## Error handling
 
