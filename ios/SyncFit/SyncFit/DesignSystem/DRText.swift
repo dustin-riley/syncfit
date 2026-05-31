@@ -2,7 +2,7 @@
 // Dustin Riley Design System — iOS recipe: DRText
 //
 // The SwiftUI parallel of the web type system. Consumes DRFont /
-// DRFontSize / DRLineHeight from ../tokens/Tokens.swift and binds
+// DRFontSize / DRLineHeight from Tokens.swift and binds
 // each style to an iOS Dynamic Type anchor via
 // Font.custom(_:size:relativeTo:), so the user's text-size setting
 // still scales the result.

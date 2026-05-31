@@ -2,7 +2,7 @@
 // Dustin Riley Design System — iOS recipe: DRCard
 //
 // The SwiftUI parallel of the web `.card`. Consumes DRColor /
-// DRRadius / DRShadow / DRRule from ../tokens/Tokens.swift.
+// DRRadius / DRShadow / DRRule from Tokens.swift.
 //
 // Two styles, matching the web:
 //   .hard  → canonical card. 1.5px `rule` stroke + block radius (0)
