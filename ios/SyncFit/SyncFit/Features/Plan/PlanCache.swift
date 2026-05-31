@@ -1,14 +1,5 @@
 import Foundation
 
-protocol UserDefaultsStore {
-    func data(forKey key: String) -> Data?
-    func object(forKey key: String) -> Any?
-    func set(_ value: Any?, forKey key: String)
-    func removeObject(forKey key: String)
-}
-
-extension UserDefaults: UserDefaultsStore {}
-
 struct PlanCache {
     private let store: UserDefaultsStore
     private let weekKey = "plan.week.json"
