@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    @EnvironmentObject var session: AppSession
+    @Environment(SessionStore.self) private var session
 
     var body: some View {
         Group {

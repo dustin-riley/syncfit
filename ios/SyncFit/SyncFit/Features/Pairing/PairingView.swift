@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct PairingView: View {
-    @EnvironmentObject var session: AppSession
+    @Environment(SessionStore.self) private var session
     @State private var code = ""
     @State private var pairing = false
     @State private var error: String?
