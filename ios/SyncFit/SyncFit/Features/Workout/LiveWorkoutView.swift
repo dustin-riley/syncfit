@@ -10,7 +10,7 @@ struct LiveWorkoutView: View {
 
     var onMinimize: () -> Void
     var onDiscard: () -> Void
-    var onSubmit: () async -> AppSession.SubmitOutcome
+    var onSubmit: () async -> WorkoutStore.SubmitOutcome
     /// Called when the post-submit summary is dismissed — the workout flow is
     /// fully over (distinct from minimize, which keeps the draft).
     var onFinished: () -> Void

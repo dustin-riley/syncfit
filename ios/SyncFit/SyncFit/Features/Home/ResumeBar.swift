@@ -11,8 +11,8 @@
 // Place as an overlay on HomeView's content:
 //
 //     .safeAreaInset(edge: .bottom) {
-//         if let draft = session.activeDraft {
-//             ResumeBar(draft: draft) { session.resume() }
+//         if let draft = workout.activeDraft {
+//             ResumeBar(draft: draft) { sheetDraft = draft }
 //         }
 //     }
 

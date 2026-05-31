@@ -3,7 +3,7 @@
 //
 // The SwiftUI parallel of the web `.btn`. Consumes DRColor /
 // DRRadius / DRShadow / DRRule / DRSpace / DREase / DRDuration /
-// DRTapTarget from ../tokens/Tokens.swift, and DRText for the label.
+// DRTapTarget from Tokens.swift, and DRText for the label.
 //
 // Authored alongside the Live Workout milestone. Q-02 trigger:
 // SyncFit's first action-bearing surface (the live session's

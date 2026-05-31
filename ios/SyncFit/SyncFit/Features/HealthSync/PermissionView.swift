@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct PermissionView: View {
-    @EnvironmentObject var session: AppSession
+    @Environment(SessionStore.self) private var session
     @State private var requesting = false
     @State private var error: String?
 

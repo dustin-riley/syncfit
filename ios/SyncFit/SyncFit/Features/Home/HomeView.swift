@@ -2,13 +2,15 @@
 import SwiftUI
 
 struct HomeView: View {
-    @EnvironmentObject var session: AppSession
+    @Environment(SessionStore.self) private var session
+    @Environment(PlanStore.self) private var plan
+    @Environment(WorkoutStore.self) private var workout
     @State private var selectedDow: Int = 0
     @State private var hasInitializedSelection = false
     @State private var syncing = false
     @State private var syncError: String?
     // The draft the live sheet is showing. Held independently of
-    // session.activeDraft so a successful submit (which clears activeDraft) does
+    // workout.activeDraft so a successful submit (which clears activeDraft) does
     // NOT collapse the sheet — it stays alive to present the summary cover.
     @State private var sheetDraft: WorkoutDraft?
     @Environment(\.scenePhase) private var scenePhase
@@ -19,7 +21,7 @@ struct HomeView: View {
     ]
 
     private var resolved: ResolvedWeek? {
-        guard let w = session.planWeek else { return nil }
+        guard let w = plan.planWeek else { return nil }
         return PlanResolver.resolveWeek(w, now: Date(), tz: Config.appTimeZone)
     }
 
@@ -27,7 +29,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if case .stale = session.planFetchStatus {
+                    if case .stale = plan.planFetchStatus {
                         staleBanner
                     }
                     content
@@ -39,37 +41,37 @@ struct HomeView: View {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
-            .refreshable { await session.fetchPlan() }
+            .refreshable { await plan.fetchPlan() }
             .safeAreaInset(edge: .bottom) {
-                if let draft = session.activeDraft {
+                if let draft = workout.activeDraft {
                     ResumeBar(draft: draft) { sheetDraft = draft }
                 }
             }
             .sheet(item: $sheetDraft) { draft in
                 LiveWorkoutView(
                     draft: draft,
-                    onMinimize: { sheetDraft = nil; session.saveDraftNow() },
-                    onDiscard: { sheetDraft = nil; session.discardDraft() },
-                    onSubmit: { await session.submitWorkout() },
+                    onMinimize: { sheetDraft = nil; workout.saveDraftNow() },
+                    onDiscard: { sheetDraft = nil; workout.discardDraft() },
+                    onSubmit: { await workout.submitWorkout() },
                     onFinished: { sheetDraft = nil },
-                    loadExercises: { await session.loadExerciseNames() }
+                    loadExercises: { await workout.loadExerciseNames() }
                 )
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background { session.saveDraftNow() }
+                if phase == .background { workout.saveDraftNow() }
             }
             .onAppear {
-                // Cache-hit case: planWeek is already set from AppSession.init
+                // Cache-hit case: planWeek is already set from PlanStore.init
                 // before first paint. Initialize selectedDow synchronously so
                 // the first frame shows today selected, not Sunday.
                 initializeSelectedDowIfNeeded()
             }
             .task {
-                await session.fetchPlan()
+                await plan.fetchPlan()
                 // Cold-start case: no cache, fetch completed, plan now exists.
                 initializeSelectedDowIfNeeded()
             }
-            // Note: deliberately no .onChange(of: session.planWeek). Once the
+            // Note: deliberately no .onChange(of: plan.planWeek). Once the
             // user has selected a day (programmatically or by tap), subsequent
             // refreshes preserve their selection — refreshing the plan should
             // not silently snap them back to today.
@@ -87,8 +89,8 @@ struct HomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if session.planWeek == nil {
-            switch session.planFetchStatus {
+        if plan.planWeek == nil {
+            switch plan.planFetchStatus {
             case .loading, .idle:
                 ProgressView()
                     .frame(maxWidth: .infinity)
@@ -102,7 +104,7 @@ struct HomeView: View {
             case .ok, .stale:
                 EmptyView()
             }
-        } else if session.planWeek?.days.isEmpty == true {
+        } else if plan.planWeek?.days.isEmpty == true {
             Text("No plan yet. Open the web app at syncfit-chi.vercel.app to create one.")
                 .font(.system(size: 13))
                 .foregroundStyle(DRColor.textMuted)
@@ -114,13 +116,13 @@ struct HomeView: View {
             sectionLabel(dayLabel(r: r))
             PlanDetailCard(
                 day: r.days[selectedDow],
-                workoutActive: session.activeDraft != nil,
+                workoutActive: workout.activeDraft != nil,
                 onStart: startCTA(for: r.days[selectedDow])
             )
-            if session.activeDraft == nil {
+            if workout.activeDraft == nil {
                 Button {
-                    session.startEmpty()
-                    sheetDraft = session.activeDraft
+                    workout.startEmpty()
+                    sheetDraft = workout.activeDraft
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "plus").font(.system(size: 13, weight: .bold))
@@ -176,6 +178,7 @@ struct HomeView: View {
                 Menu {
                     Button("Unpair this device", role: .destructive) {
                         session.unpair()
+                        plan.clearForSignOut()
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -211,8 +214,8 @@ struct HomeView: View {
     private func startCTA(for day: ResolvedDay) -> (() -> Void)? {
         guard case .session(let p) = day else { return nil }
         return {
-            session.startFromPlan(p)
-            sheetDraft = session.activeDraft
+            workout.startFromPlan(p)
+            sheetDraft = workout.activeDraft
         }
     }
 
@@ -220,7 +223,7 @@ struct HomeView: View {
         HStack(spacing: 6) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 11, weight: .semibold))
-            Text("offline — last updated \(Self.relativeAgo(session.planFetchedAt))")
+            Text("offline — last updated \(Self.relativeAgo(plan.planFetchedAt))")
                 .font(.system(size: 11))
         }
         .foregroundStyle(DRColor.textMuted)
