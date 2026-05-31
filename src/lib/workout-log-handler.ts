@@ -44,6 +44,7 @@ export type WorkoutPersist = (
   skipped: number;
   workoutId?: string;
   error?: string;
+  fieldErrors?: Record<string, string>;
 }>;
 export type LoadBests = (
   userId: string,
@@ -93,16 +94,23 @@ export async function handleWorkoutLog(
       sets: sequenceStrengthSets(raw),
     });
 
-    if (!res.ok || !res.workoutId) {
+    if (!res.ok) {
+      // A validation rejection from the persist layer. The zod schema above
+      // already enforces these, so this is defensive — but surface it as a 400
+      // with the field errors rather than masking a client error as a 500.
       return NextResponse.json(
-        { error: "couldn't save workout" },
-        { status: 500 }
+        { error: "invalid_payload", fieldErrors: res.fieldErrors ?? {} },
+        { status: 400 }
       );
     }
 
+    // A dedup hit whose existing-row lookup came up empty (a rare TOCTOU: the
+    // row was deleted between the unique-conflict and the follow-up read) still
+    // succeeded idempotently — the workout exists. Return 200, not 500; the id
+    // falls back to "" since there's no PR work to do on a dedup (added === 0).
     const prs: PRResult[] = res.added > 0 ? detectPRs(tops, bests) : [];
     return NextResponse.json(
-      { id: res.workoutId, prs },
+      { id: res.workoutId ?? "", prs },
       { status: res.added > 0 ? 201 : 200 }
     );
   } catch (e) {

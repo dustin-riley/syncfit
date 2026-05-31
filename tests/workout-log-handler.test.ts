@@ -82,11 +82,32 @@ it("200 with empty PRs on a dedup hit", async () => {
   expect(json).toEqual({ id: "w-existing", prs: [] });
 });
 
-it("500 when persist returns no workoutId", async () => {
+it("400 with field errors when persist rejects validation", async () => {
   const resp = await handleWorkoutLog(req(validBody), {
     auth: okAuth,
-    persist: async () => ({ ok: false, added: 0, skipped: 0 }),
+    persist: async () => ({
+      ok: false,
+      added: 0,
+      skipped: 0,
+      fieldErrors: { sets: "Add at least one set." },
+    }),
     loadBests: async () => new Map(),
   });
-  expect(resp.status).toBe(500);
+  expect(resp.status).toBe(400);
+  const json = await resp.json();
+  expect(json).toEqual({
+    error: "invalid_payload",
+    fieldErrors: { sets: "Add at least one set." },
+  });
+});
+
+it("200 on a dedup hit whose existing-row lookup misses (no workoutId)", async () => {
+  const resp = await handleWorkoutLog(req(validBody), {
+    auth: okAuth,
+    persist: async () => ({ ok: true, added: 0, skipped: 1 }),
+    loadBests: async () => new Map(),
+  });
+  expect(resp.status).toBe(200);
+  const json = await resp.json();
+  expect(json).toEqual({ id: "", prs: [] });
 });

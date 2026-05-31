@@ -50,10 +50,10 @@ struct ResumeBar: View {
                     Text("Resume").font(.custom(DRFont.body, size: 13).weight(.semibold))
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(DRColor.onPrimary)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(DRColor.primary)
-                .overlay(RoundedRectangle(cornerRadius: DRRadius.chip).strokeBorder(.white, lineWidth: 1.5))
+                .overlay(RoundedRectangle(cornerRadius: DRRadius.chip).strokeBorder(DRColor.onPrimary, lineWidth: DRRule.width))
                 .clipShape(RoundedRectangle(cornerRadius: DRRadius.chip))
             }
             .padding(.horizontal, 16)

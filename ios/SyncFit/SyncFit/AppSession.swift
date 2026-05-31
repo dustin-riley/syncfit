@@ -25,6 +25,15 @@ final class AppSession: ObservableObject {
         case failed(reason: String)
     }
 
+    /// Result of `submitWorkout()`. `.unauthorized` is distinct from `.failed`
+    /// so the UI can tell the user their device was unpaired (re-pair, then
+    /// resume) rather than blaming the network.
+    enum SubmitOutcome {
+        case success(WorkoutSummary)
+        case unauthorized
+        case failed
+    }
+
     private let keychain = KeychainStore()
     private let planCache: PlanCache
     private let draftStore: WorkoutDraftStore
@@ -162,9 +171,14 @@ final class AppSession: ObservableObject {
 
     /// Submit the live draft. On success clears the draft and returns the
     /// summary (built from the draft + the server's authoritative PRs). On
-    /// failure returns nil and KEEPS the draft so the user can retry.
-    func submitWorkout() async -> WorkoutSummary? {
-        guard let draft = activeDraft, let token = deviceToken else { return nil }
+    /// failure KEEPS the draft so the user can retry, and reports why:
+    /// `.unauthorized` means the device token was revoked — clearing it sends
+    /// the user back to pairing (RootView gates on `deviceToken == nil`), and
+    /// the kept draft becomes submittable again once they re-pair.
+    func submitWorkout() async -> SubmitOutcome {
+        guard let draft = activeDraft, let token = deviceToken else {
+            return .failed
+        }
         let api = APIClient(baseURL: Config.apiBaseURL, token: token)
         do {
             let resp = try await api.submitLog(draft.toLog())
@@ -172,13 +186,13 @@ final class AppSession: ObservableObject {
             draftSaveCancellable = nil
             draftStore.clear()
             activeDraft = nil
-            return summary
+            return .success(summary)
         } catch APIClientError.unauthorized {
             keychain.clear()
             deviceToken = nil
-            return nil
+            return .unauthorized // draft kept; user re-pairs then resumes
         } catch {
-            return nil // draft kept; caller surfaces the error
+            return .failed // draft kept; caller surfaces the error
         }
     }
 

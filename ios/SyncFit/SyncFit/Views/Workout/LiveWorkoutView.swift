@@ -10,7 +10,7 @@ struct LiveWorkoutView: View {
 
     var onMinimize: () -> Void
     var onDiscard: () -> Void
-    var onSubmit: () async -> WorkoutSummary?
+    var onSubmit: () async -> AppSession.SubmitOutcome
     /// Called when the post-submit summary is dismissed — the workout flow is
     /// fully over (distinct from minimize, which keeps the draft).
     var onFinished: () -> Void
@@ -141,7 +141,7 @@ struct LiveWorkoutView: View {
                     Rectangle().fill(DRColor.surfaceSunken)
                     Rectangle().fill(DRColor.readinessPrimed).frame(width: geo.size.width * frac)
                 }
-                .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: 1))
+                .overlay(Rectangle().strokeBorder(DRColor.rule, lineWidth: DRRule.width))
             }
             .frame(height: 6)
             Text("\(draft.completedSets)/\(draft.totalSets) sets")
@@ -198,8 +198,13 @@ struct LiveWorkoutView: View {
                         submitting = true
                         let result = await onSubmit()
                         submitting = false
-                        if let result { summary = result }
-                        else { submitError = "Check your connection and try again." }
+                        switch result {
+                        case .success(let s): summary = s
+                        case .unauthorized:
+                            submitError = "Your device was unpaired. Re-pair to submit — your workout is saved."
+                        case .failed:
+                            submitError = "Check your connection and try again."
+                        }
                     }
                 },
                 onCancel: { modal = nil })

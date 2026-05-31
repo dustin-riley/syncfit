@@ -197,7 +197,7 @@ private struct FlowChips: View {
                 .padding(.horizontal, 8).padding(.vertical, 5)
                 .background(s.isPR ? DRColor.pr : DRColor.bg)
                 .overlay(RoundedRectangle(cornerRadius: DRRadius.chip)
-                    .strokeBorder(DRColor.rule, lineWidth: 1))
+                    .strokeBorder(DRColor.rule, lineWidth: DRRule.width))
             }
         }
     }
