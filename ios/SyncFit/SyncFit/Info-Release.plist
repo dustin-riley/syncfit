@@ -34,6 +34,22 @@
     <key>UIApplicationSupportsMultipleScenes</key>
     <false/>
   </dict>
+  <key>UIAppFonts</key>
+  <array>
+    <string>Outfit-Regular.ttf</string>
+    <string>Outfit-Medium.ttf</string>
+    <string>Outfit-SemiBold.ttf</string>
+    <string>Outfit-Bold.ttf</string>
+    <string>Outfit-ExtraBold.ttf</string>
+    <string>DMSans-Regular.ttf</string>
+    <string>DMSans-Medium.ttf</string>
+    <string>DMSans-SemiBold.ttf</string>
+    <string>DMSans-Bold.ttf</string>
+    <string>JetBrainsMono-Regular.ttf</string>
+    <string>JetBrainsMono-Medium.ttf</string>
+    <string>JetBrainsMono-SemiBold.ttf</string>
+    <string>JetBrainsMono-Bold.ttf</string>
+  </array>
   <key>UISupportedInterfaceOrientations</key>
   <array>
     <string>UIInterfaceOrientationPortrait</string>

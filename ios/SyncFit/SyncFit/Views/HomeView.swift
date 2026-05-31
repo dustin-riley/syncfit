@@ -7,6 +7,11 @@ struct HomeView: View {
     @State private var hasInitializedSelection = false
     @State private var syncing = false
     @State private var syncError: String?
+    // The draft the live sheet is showing. Held independently of
+    // session.activeDraft so a successful submit (which clears activeDraft) does
+    // NOT collapse the sheet — it stays alive to present the summary cover.
+    @State private var sheetDraft: WorkoutDraft?
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let weekdayFull = [
         "Sunday", "Monday", "Tuesday", "Wednesday",
@@ -35,6 +40,24 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
             .refreshable { await session.fetchPlan() }
+            .safeAreaInset(edge: .bottom) {
+                if let draft = session.activeDraft {
+                    ResumeBar(draft: draft) { sheetDraft = draft }
+                }
+            }
+            .sheet(item: $sheetDraft) { draft in
+                LiveWorkoutView(
+                    draft: draft,
+                    onMinimize: { sheetDraft = nil; session.saveDraftNow() },
+                    onDiscard: { sheetDraft = nil; session.discardDraft() },
+                    onSubmit: { await session.submitWorkout() },
+                    onFinished: { sheetDraft = nil },
+                    loadExercises: { await session.loadExerciseNames() }
+                )
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { session.saveDraftNow() }
+            }
             .onAppear {
                 // Cache-hit case: planWeek is already set from AppSession.init
                 // before first paint. Initialize selectedDow synchronously so
@@ -89,7 +112,25 @@ struct HomeView: View {
             sectionLabel("This week")
             WeekStrip(days: r.days, todayDow: r.todayDow, selectedDow: $selectedDow)
             sectionLabel(dayLabel(r: r))
-            PlanDetailCard(day: r.days[selectedDow])
+            PlanDetailCard(
+                day: r.days[selectedDow],
+                workoutActive: session.activeDraft != nil,
+                onStart: startCTA(for: r.days[selectedDow])
+            )
+            if session.activeDraft == nil {
+                Button {
+                    session.startEmpty()
+                    sheetDraft = session.activeDraft
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus").font(.system(size: 13, weight: .bold))
+                        Text("Start an empty workout").font(.custom(DRFont.body, size: 14).weight(.semibold))
+                    }
+                    .foregroundStyle(DRColor.link)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity).padding(.top, 6)
+            }
         }
     }
 
@@ -165,6 +206,14 @@ struct HomeView: View {
         guard !hasInitializedSelection, let r = resolved else { return }
         selectedDow = r.todayDow
         hasInitializedSelection = true
+    }
+
+    private func startCTA(for day: ResolvedDay) -> (() -> Void)? {
+        guard case .session(let p) = day else { return nil }
+        return {
+            session.startFromPlan(p)
+            sheetDraft = session.activeDraft
+        }
     }
 
     private var staleBanner: some View {
